@@ -57,7 +57,7 @@ canvas{position:fixed;top:0;left:0;width:100vw!important;height:100vh!important;
 <script>
 let scene,camera,renderer,jaIniciou=false,jogando=false,yaw=0,pitch=0,joyX=0,joyY=0,lookId=null,lastX=0,lastY=0,joyId=null,tempo=0;
 let vida=100,fome=100,sede=100,madeira=0,pedra=0,comida=2,agua=2,paredes=0,dia=1,horaGame=12;
-let arvores=[],pedras=[],zumbis=[],fogueira=null,animais=[],casas=[];
+let arvores=[],pedras=[],zumbis=[],fogueira=null,animais=[],casas=[],colisores=[];
 let audioCtx=null;
 function som(f1,f2,dur){
   try{
@@ -70,6 +70,12 @@ function som(f1,f2,dur){
 }
 function mostrarMsg(t){
   let m=document.getElementById('msg'); m.innerText=t; m.style.display='block'; setTimeout(()=>m.style.display='none',1500);
+}
+function bateParede(x,z){
+  for(let c of colisores){
+    if(Math.abs(x-c.x)<c.w && Math.abs(z-c.z)<c.d) return true;
+  }
+  return false;
 }
 function iniciar(){
   if(jaIniciou) return;
@@ -117,52 +123,38 @@ function atualizarHUD(){
 function morrer(motivo){
   jogando=false;
   document.getElementById('final').innerText=motivo+'\n📅 Sobreviveu '+dia+' dias | 🪵 '+madeira+' madeiras';
-  document.getElementById('gameover').style.display='flex';
-}
-function criarMapa(){
-  scene=new THREE.Scene(); scene.background=new THREE.Color(0x87ceeb); scene.fog=new THREE.Fog(0x87ceeb,20,120);
-  camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,0.1,1000);
-  camera.position.set(0,1.7,10); camera.rotation.order='YXZ'; scene.add(camera);
-  renderer=new THREE.WebGLRenderer({antialias:true});
-  renderer.setSize(innerWidth,innerHeight); renderer.shadowMap.enabled=true;
-  document.body.appendChild(renderer.domElement);
-  scene.add(new THREE.AmbientLight(0xffffff,0.6));
-  let sol=new THREE.DirectionalLight(0xfff2cc,1.1); sol.position.set(20,30,10); sol.castShadow=true; sol.shadow.mapSize.set(2048,2048); scene.add(sol);
-  let chao=new THREE.Mesh(new THREE.PlaneGeometry(120,120),new THREE.MeshLambertMaterial({color:0x3a7d44}));
-  chao.rotation.x=-Math.PI/2; chao.receiveShadow=true; scene.add(chao);
-  // LAGO
-  let lago=new THREE.Mesh(new THREE.CircleGeometry(8,20),new THREE.MeshLambertMaterial({color:0x3498db}));
-  lago.rotation.x=-Math.PI/2; lago.position.set(15,0.05,-15); scene.add(lago);
-  // ÁRVORES
-  for(let i=0;i<22;i++){
-    let g=new THREE.Group();
-    let tronco=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.4,3),new THREE.MeshLambertMaterial({color:0x6b4226}));
-    tronco.position.y=1.5; tronco.castShadow=true;
-    let copa=new THREE.Mesh(new THREE.SphereGeometry(1.6,8,8),new THREE.MeshLambertMaterial({color:0x1e6b2e}));
-    copa.position.y=4; copa.castShadow=true;
-    g.add(tronco,copa);
-    g.position.set((Math.random()-0.5)*90,0,(Math.random()-0.5)*90);
-    g.userData.vida=3; scene.add(g); arvores.push(g);
-  }
-  // PEDRAS
-  for(let i=0;i<12;i++){
-    let p=new THREE.Mesh(new THREE.DodecahedronGeometry(0.8),new THREE.MeshLambertMaterial({color:0x888888}));
-    p.position.set((Math.random()-0.5)*80,0.4,(Math.random()-0.5)*80); p.castShadow=true; p.userData.vida=2; scene.add(p); pedras.push(p);
-  }
-  // ANIMAIS - PORCO PRA COMIDA
-  for(let i=0;i<4;i++){
-    let a=new THREE.Group();
-    let corpo=new THREE.Mesh(new THREE.BoxGeometry(1,0.7,0.6),new THREE.MeshLambertMaterial({color:0xffa0b0}));
-    corpo.position.y=0.6;
-    let cab=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.5,0.5),new THREE.MeshLambertMaterial({color:0xffa0b0}));
-    cab.position.set(0,0.8,0.6);
-    a.add(corpo,cab); a.position.set((Math.random()-0.5)*50,0,(Math.random()-0.5)*50); a.userData.vida=2; scene.add(a); animais.push(a);
-  }
-  // FOGUEIRA INICIAL
-  criarFogueira(2,2);
-  // ZUMBIS
-  for(let i=0;i<4;i++) spawnZumbi();
-  setInterval(()=>{ if(jogando && zumbis.length<8) spawnZumbi(); },8000);
+  document.getElement
+function criarCasaAbandonada(x,z,corParede){
+  let casa=new THREE.Group();
+  let base=new THREE.Mesh(new THREE.BoxGeometry(8,0.2,7),new THREE.MeshLambertMaterial({color:0x555555}));
+  base.position.y=0.1;
+  let paredeFundo=new THREE.Mesh(new THREE.BoxGeometry(8,3,0.3),new THREE.MeshLambertMaterial({color:corParede}));
+  paredeFundo.position.set(0,1.5,-3.5);
+  let paredeEsq=new THREE.Mesh(new THREE.BoxGeometry(0.3,3,7),new THREE.MeshLambertMaterial({color:corParede}));
+  paredeEsq.position.set(-4,1.5,0);
+  let paredeDir=paredeEsq.clone(); paredeDir.position.x=4;
+  let paredeFrente1=new THREE.Mesh(new THREE.BoxGeometry(2.5,3,0.3),new THREE.MeshLambertMaterial({color:corParede}));
+  paredeFrente1.position.set(-2.7,1.5,3.5);
+  let paredeFrente2=paredeFrente1.clone(); paredeFrente2.position.x=2.7;
+  let telhado=new THREE.Mesh(new THREE.BoxGeometry(9,0.3,8),new THREE.MeshLambertMaterial({color:0x3a2a1a}));
+  telhado.position.set(0.5,3.4,0); telhado.rotation.z=0.12; telhado.rotation.x=0.05;
+  let janela=new THREE.Mesh(new THREE.BoxGeometry(1.2,1,0.1),new THREE.MeshLambertMaterial({color:0x111111}));
+  janela.position.set(-2.7,1.8,3.7);
+  let janela2=janela.clone(); janela2.position.x=2.7;
+  let porta=new THREE.Mesh(new THREE.BoxGeometry(1.8,2.2,0.1),new THREE.MeshLambertMaterial({color:0x4a2a1a}));
+  porta.position.set(0,1.1,4.2); porta.rotation.x=0.6;
+  let caixa=new THREE.Mesh(new THREE.BoxGeometry(1,0.8,1),new THREE.MeshLambertMaterial({color:0x8B4513}));
+  caixa.position.set(1.5,0.6,-1.5);
+  casa.add(base,paredeFundo,paredeEsq,paredeDir,paredeFrente1,paredeFrente2,telhado,janela,janela2,porta,caixa);
+  casa.traverse(o=>{if(o.isMesh) o.castShadow=true; o.receiveShadow=true;});
+  casa.position.set(x,0,z); scene.add(casa);
+  colisores.push({x:x, z:z-3.5, w:4.2, d:0.8});
+  colisores.push({x:x-4, z:z, w:0.8, d:3.8});
+  colisores.push({x:x+4, z:z, w:0.8, d:3.8});
+  colisores.push({x:x-2.7, z:z+3.5, w:1.5, d:0.8});
+  colisores.push({x:x+2.7, z:z+3.5, w:1.5, d:0.8});
+  casa.userData.loot=true; casa.userData.x=x; casa.userData.z=z;
+  casas.push(casa);
 }
 function criarFogueira(x,z){
   if(fogueira) scene.remove(fogueira);
@@ -208,7 +200,6 @@ document.getElementById('btnComer').addEventListener('touchstart',e=>{ e.prevent
 function acao(){
   if(!jogando) return;
   let ray=new THREE.Raycaster(); ray.far=4; ray.setFromCamera(new THREE.Vector2(0,0),camera);
-  // ATACA ZUMBI PERTO
   let pertoZ=zumbis.find(z=>z.position.distanceTo(camera.position)<3.5);
   if(pertoZ){
     som(300,100,0.2); pertoZ.userData.vida--; pertoZ.position.y=0.2;
@@ -216,14 +207,12 @@ function acao(){
     else mostrarMsg('💥 Acertou o zumbi!');
     return;
   }
-  // ANIMAL
   let pertoA=animais.find(a=>a.position.distanceTo(camera.position)<3.5);
   if(pertoA){
     pertoA.userData.vida--; som(500,200,0.2);
     if(pertoA.userData.vida<=0){ scene.remove(pertoA); animais=animais.filter(a=>a!==pertoA); comida+=2; mostrarMsg('🐷 Caçou! +2 comida'); atualizarHUD(); }
     return;
   }
-  // ÁRVORE
   let pertoArv=arvores.find(a=>a.position.distanceTo(camera.position)<4);
   if(pertoArv){
     som(200,80,0.15); pertoArv.userData.vida--; pertoArv.rotation.z+=0.1;
@@ -231,7 +220,6 @@ function acao(){
     else mostrarMsg('🪓 Cortando... '+pertoArv.userData.vida);
     return;
   }
-  // PEDRA
   let pertoPed=pedras.find(p=>p.position.distanceTo(camera.position)<4);
   if(pertoPed){
     som(150,80,0.15); pertoPed.userData.vida--;
@@ -239,7 +227,11 @@ function acao(){
     else mostrarMsg('⛏️ Quebrando pedra...');
     return;
   }
-  // LAGO - PEGAR ÁGUA
+  let casaPerto=casas.find(c=>c.userData.loot && Math.hypot(camera.position.x-c.userData.x, camera.position.z-c.userData.z)<4);
+  if(casaPerto){
+    casaPerto.userData.loot=false; comida+=2; agua+=1; madeira+=2; som(600,900,0.3);
+    mostrarMsg('🏚️ LOOT! +2 comida, +1 água, +2 madeira!'); atualizarHUD(); return;
+  }
   if(Math.hypot(camera.position.x-15, camera.position.z+15)<9){
     agua+=1; som(600,900,0.2); mostrarMsg('💧 +1 Água do lago!'); atualizarHUD(); return;
   }
@@ -252,6 +244,7 @@ function construir(){
     let frente=new THREE.Vector3(0,0,-3).applyEuler(new THREE.Euler(0,yaw,0));
     parede.position.copy(camera.position).add(frente); parede.position.y=1; parede.rotation.y=yaw; parede.castShadow=true;
     scene.add(parede); casas.push(parede);
+    colisores.push({x:parede.position.x, z:parede.position.z, w:1.2, d:0.8});
     som(400,600,0.2); mostrarMsg('🏠 Parede construída! Total: '+paredes);
     if(paredes===4){ criarFogueira(camera.position.x, camera.position.z-2); mostrarMsg('🏠 CASA PRONTA! Fogueira nova!'); }
     atualizarHUD();
@@ -259,40 +252,4 @@ function construir(){
 }
 function comer(){
   if(comida>0 && fome<90){ comida--; fome=Math.min(100,fome+30); som(300,500,0.2); mostrarMsg('🍖 Comeu! Fome +30'); }
-  else if(agua>0 && sede<90){ agua--; sede=Math.min(100,sede+35); mostrarMsg('💧 Bebeu! Sede +35'); }
-  else if(comida>0){ comida--; fome=100; mostrarMsg('🍖 Comeu! Fome cheia'); }
-  else if(agua>0){ agua--; sede=100; mostrarMsg('💧 Bebeu! Sede cheia'); }
-  else mostrarMsg('❌ Sem comida/água! Caçe ou vá ao lago');
-  atualizarHUD();
-}
-function loop(){
-  requestAnimationFrame(loop); if(!jogando) return; tempo+=0.1;
-  camera.rotation.set(pitch,yaw,0);
-  let mx=joyX,mz=joyY;
-  let frente=new THREE.Vector3(0,0,-1).applyEuler(new THREE.Euler(0,yaw,0));
-  let lado=new THREE.Vector3(1,0,0).applyEuler(new THREE.Euler(0,yaw,0));
-  camera.position.addScaledVector(frente,-mz*0.14); camera.position.addScaledVector(lado,mx*0.14);
-  camera.position.x=Math.max(-55,Math.min(55,camera.position.x)); camera.position.z=Math.max(-55,Math.min(55,camera.position.z));
-  // ZUMBIS PERSEGUEM
-  zumbis.forEach((z,idx)=>{
-    let d=new THREE.Vector3().subVectors(camera.position,z.position); d.y=0;
-    let distZ=d.length();
-    let noite = horaGame<6 || horaGame>18;
-    let velZ = noite ? 0.045 : 0.025;
-    if(distZ>1.5){ d.normalize(); z.position.addScaledVector(d,velZ); z.lookAt(camera.position.x,z.position.y,camera.position.z); z.children.forEach((c,i)=>{ if(i>=4) c.rotation.x=Math.sin(tempo*4+idx)*0.4; }); }
-    else {
-      vida-=0.35; atualizarHUD();
-      document.getElementById('dano').style.opacity=0.5; setTimeout(()=>document.getElementById('dano').style.opacity=0,150);
-      if(vida<=0) morrer('🧟 Você foi pego pelos zumbis!');
-    }
-  });
-  // ANIMAIS FOGEM
-  animais.forEach(a=>{
-    let d=new THREE.Vector3().subVectors(a.position,camera.position); d.y=0;
-    if(d.length()<6){ d.normalize(); a.position.addScaledVector(d,0.05); }
-  });
-  renderer.render(scene,camera);
-}
-</script>
-</body>
-</html>
+  else if(agua>0 && sede<90){ agua--; sede=Math.min(100,sede+35);
